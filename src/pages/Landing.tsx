@@ -15,7 +15,7 @@ import { PAYMENT_METHODS, STATUS_META } from '../lib/status'
 import { ripple } from '../lib/effects'
 
 const GITHUB = 'https://github.com/ojxsmali/payflow'
-const AUTHOR_URL = 'https://github.com/ojxsmali'
+const AUTHOR_URL = 'https://ojasmali.in'
 const inr = (minor: number) => formatMoney(minor, 'INR')
 const reduced = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const SPRING = { type: 'spring', stiffness: 380, damping: 28 } as const

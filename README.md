@@ -250,4 +250,4 @@ Payment links (Stripe / Razorpay) behind the existing `payment_instructions` slo
 
 ---
 
-Designed and built by Ojas Mali.
+Designed and built by [Ojas Mali](https://ojasmali.in).

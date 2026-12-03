@@ -203,7 +203,7 @@ export function BrandPage() {
           </span>
           <span>
             Designed &amp; built by{' '}
-            <a href="https://github.com/ojxsmali" target="_blank" rel="noreferrer" className="font-semibold text-white underline decoration-lime decoration-2 underline-offset-4">
+            <a href="https://ojasmali.in" target="_blank" rel="noreferrer" className="font-semibold text-white underline decoration-lime decoration-2 underline-offset-4">
               Ojas Mali
             </a>
           </span>
