@@ -8,7 +8,7 @@
 
 PayFlow is an invoicing and payment-tracking app for freelancers and independent professionals. It follows one lifecycle — *draft → send → get paid* — and every screen exists to move an invoice along it or to show where the money stands.
 
-**Live:** https://payflow-xi-one.vercel.app — press *Continue as guest* to explore the full app on sample data with no account (nothing is saved), or sign up to keep your own books.
+**Live:** https://payflow-xi-one.vercel.app — press *Try with sample data* to explore the full app, or *Start from zero* to make your own invoices. **Accounts are coming soon**: for now nothing is saved, and a reload clears it.
 
 ![PayFlow overview: collected this month, outstanding, overdue and due-soon figures, a needs-attention list and a monthly revenue chart](docs/screenshots/overview-desktop.png)
 
@@ -41,7 +41,7 @@ PayFlow is an invoicing and payment-tracking app for freelancers and independent
   <img src="docs/screenshots/invoice-detail-mobile.png" width="250" alt="Invoice detail on a phone">
 </p>
 
-*All screenshots show the current "Ultraviolet Press" design with a clearly labelled sample workspace. Desktop screens are 2400 × 1500, phones 3×.*
+*All screenshots show the current "Ultraviolet Press" design in guest mode with the clearly labelled sample workspace. Desktop screens are 2400 × 1500, phones 3×.*
 <p align="center"><sub>Designed for phones too: bottom navigation, stacked line items, bottom-sheet dialogs.</sub></p>
 
 <sub>Screenshots use the built-in sample workspace; the businesses in it are fictional.</sub>
@@ -50,8 +50,8 @@ PayFlow is an invoicing and payment-tracking app for freelancers and independent
 
 ## Features
 
-- **Three ways in** — the link opens the 3D landing page, which offers *Create account*, *Log in* and *Continue as guest* (in the hero, in “How it works” and on the auth pages). Guest is one click: the full app on a realistic sample workspace, kept only in the browser tab (sessionStorage) and never written to Supabase, with a banner that says so. Signed-in users still land on their dashboard; the logo always leads back to the landing page.
-- **Real accounts** — Supabase Auth (email + password, password reset, persistent sessions). Every row is protected by Postgres Row Level Security.
+- **Two ways in (accounts coming soon)** — the link opens the 3D landing page, which offers *Try with sample data* (a realistic sample workspace) and *Start from zero* (an empty one), in the hero, in “How it works” and on `/login` and `/signup`, which now say “Accounts coming soon”. Both are guest workspaces held in memory only: the full app works while the tab is open, nothing is sent anywhere, and a reload clears it. A banner on every app screen says so.
+- **Real accounts (paused)** — Supabase Auth (email + password, password reset, persistent sessions), every row protected by Postgres Row Level Security. The hosted project was removed, so accounts are switched off in code (`ACCOUNTS_ENABLED = false` in `src/lib/supabase.ts`) and the app makes no Supabase requests. To switch them back on, set up a project (see *Run it locally*), set the env vars and flip the flag.
 - **Clients** — create, edit, search, sort, archive (clients with invoices are never hard-deleted). Each client page shows billed / paid / outstanding and the full invoice and payment history.
 - **Invoice editor** — client, dates with due-date presets, dynamic line items (add, remove, reorder; stacked layout on phones), percent or fixed discount, configurable tax name and rate, payment terms, notes, live totals and a client-view preview.
 - **Server-side money** — the database assigns invoice numbers and computes every total; the browser's live total is a mirror that is tested to match it exactly.

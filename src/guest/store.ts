@@ -1,9 +1,9 @@
 /**
  * Guest mode: the whole PayFlow backend, in the browser tab.
  *
- * "Continue as guest" opens the full app on a realistic sample workspace with no
- * account and no network writes. Everything lives in sessionStorage — it survives
- * a refresh, disappears when the tab closes, and is never sent to Supabase.
+ * Guests open the full app on either a realistic sample workspace or an empty one
+ * ("Start from zero"), with no account and no network writes. Everything lives in
+ * this page's memory only: a reload or closing the tab wipes it.
  *
  * The functions below mirror the database exactly (supabase/migrations):
  * status precedence, invoice numbering, server-side totals (calcInvoice's rules),
@@ -17,8 +17,6 @@ import type {
   InvoiceStatus, EventKind, Payment, PaymentMethod, Profile,
 } from '../types'
 
-const FLAG = 'pf-guest'
-const DB_KEY = 'pf-guest-db'
 
 interface GuestDb {
   profile: Profile
@@ -30,71 +28,41 @@ interface GuestDb {
   nextEventId: number
 }
 
-/* ───────────── session plumbing ───────────── */
+/* ───────────── in-memory plumbing ───────────── */
 
-function storage(): Storage | null {
-  try {
-    return typeof window === 'undefined' ? null : window.sessionStorage
-  } catch {
-    return null
-  }
-}
+/** 'sample' = pre-filled example workspace; 'blank' = starts from zero. */
+export type GuestKind = 'sample' | 'blank'
 
 let memo: GuestDb | null = null
-let memoryFlag = false // fallback when sessionStorage is blocked
+let kind: GuestKind | null = null
 
 export function isGuest(): boolean {
-  const s = storage()
-  try {
-    return s ? s.getItem(FLAG) === '1' : memoryFlag
-  } catch {
-    return memoryFlag
-  }
+  return kind !== null
+}
+
+export function guestKind(): GuestKind | null {
+  return kind
 }
 
 function db(): GuestDb {
-  if (memo) return memo
-  const s = storage()
-  try {
-    const raw = s?.getItem(DB_KEY)
-    if (raw) return (memo = JSON.parse(raw) as GuestDb)
-  } catch {
-    /* fall through to a fresh workspace */
-  }
-  memo = createWorkspace()
-  persist()
-  return memo
+  return (memo ??= createWorkspace(kind !== 'blank'))
 }
 
 function persist() {
-  try {
-    storage()?.setItem(DB_KEY, JSON.stringify(memo))
-  } catch {
-    /* quota or blocked: the in-memory copy still works for this page */
-  }
+  /* memory only: nothing outlives this page */
 }
 
-/** Start (or resume) a guest session with a fresh sample workspace. */
-export function startGuest(): Profile {
-  memoryFlag = true
-  try {
-    storage()?.setItem(FLAG, '1')
-  } catch {
-    /* memory only */
-  }
+/** Start (or resume) a guest session. Switching between sample and blank starts that workspace afresh. */
+export function startGuest(next: GuestKind = 'sample'): Profile {
+  if (kind !== next) memo = null
+  kind = next
   return clone(db().profile)
 }
 
 /** Throw everything away. */
 export function endGuest() {
-  memoryFlag = false
+  kind = null
   memo = null
-  try {
-    storage()?.removeItem(FLAG)
-    storage()?.removeItem(DB_KEY)
-  } catch {
-    /* nothing to clear */
-  }
 }
 
 /* ───────────── helpers ───────────── */
@@ -507,7 +475,7 @@ export const guestSample = {
 
 /* ───────────── the sample workspace (same as load_sample_data) ───────────── */
 
-export function createWorkspace(): GuestDb {
+export function createWorkspace(withSample = true): GuestDb {
   const profile: Profile = {
     id: 'guest',
     full_name: 'Guest',
@@ -534,7 +502,7 @@ export function createWorkspace(): GuestDb {
     onboarded_at: nowIso(),
   }
   const d: GuestDb = { profile, clients: [], invoices: [], items: [], payments: [], events: [], nextEventId: 1 }
-  seedSample(d)
+  if (withSample) seedSample(d)
   return d
 }
 

@@ -6,7 +6,7 @@ import { Button, ErrorNotice, Field, Input } from '../components/ui'
 import { Logo, LogoMark, Wordmark } from '../components/layout/Logo'
 import { Press3D } from '../components/three/Scene3D'
 import { FlatPress } from '../components/brand/FlatPress'
-import { GuestDivider } from '../components/EntryActions'
+import { GuestChoices, GuestDivider } from '../components/EntryActions'
 import { useAuth } from '../auth/AuthProvider'
 
 function AuthLayout({ title, subtitle, children, footer }: { title: string; subtitle?: string; children: ReactNode; footer?: ReactNode }) {
@@ -206,5 +206,14 @@ export function SetupNeeded() {
         <code className="font-mono text-xs">VITE_SUPABASE_ANON_KEY</code>, apply the migrations in <code className="font-mono text-xs">supabase/migrations</code>, then restart the dev server.
       </p>
     </div>
+  )
+}
+
+/** Log in / sign up while accounts are paused. */
+export function AccountsSoon() {
+  return (
+    <AuthLayout title="Accounts coming soon" subtitle="Sign-up and log-in are switched off for now. You can still use all of PayFlow as a guest.">
+      <GuestChoices />
+    </AuthLayout>
   )
 }

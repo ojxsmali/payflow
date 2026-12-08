@@ -8,6 +8,7 @@ import { PullCard, Reveal, Word } from '../components/motion'
 import { Press3D } from '../components/three/Scene3D'
 import { EntryActions } from '../components/EntryActions'
 import { useAuth } from '../auth/AuthProvider'
+import { accountsEnabled } from '../lib/supabase'
 import { FlatPress } from '../components/brand/FlatPress'
 import { formatMoney } from '../lib/money'
 import { EXAMPLE_ITEMS, EXAMPLE_TOTALS, LIFECYCLE, type PressInvoice } from '../lib/showcase'
@@ -91,6 +92,10 @@ function Nav() {
             <Link to="/dashboard" onPointerDown={ripple} className="pf-press relative isolate ml-1 inline-flex h-9 items-center gap-1 overflow-hidden whitespace-nowrap rounded-full bg-ink px-4 font-bold text-white transition-transform duration-300 ease-[var(--ease-spring)]">
               {guest ? 'Back to the app' : 'Dashboard'} <ArrowUpRight className="size-4" aria-hidden />
             </Link>
+          ) : !accountsEnabled ? (
+            <span className="ml-1 inline-flex h-9 items-center whitespace-nowrap rounded-full border-2 border-ink px-3 text-xs font-bold text-ink">
+              Accounts coming soon
+            </span>
           ) : (
             <>
               <Link to="/login" className="inline-flex h-9 items-center whitespace-nowrap rounded px-2 font-semibold text-ink-2 transition-colors hover:text-ink sm:px-3">
@@ -116,7 +121,7 @@ function Hero() {
         <p className="pf-label text-ink-2">PayFlow — invoicing for freelancers</p>
         <p className="pf-label flex items-center gap-2 text-ink-2">
           <span className="pf-pulse relative size-1.5 rounded-full bg-accent text-accent" aria-hidden />
-          Free account · no card
+          {accountsEnabled ? 'Free account · no card' : 'Free · no sign-up'}
         </p>
       </motion.div>
 
@@ -285,7 +290,7 @@ function Lifecycle() {
       <Reveal className="mt-14">
         <div className="flex flex-col gap-6 rounded-[22px] bg-night p-6 text-white sm:p-8 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <p className="pf-label !text-lime">Three ways in</p>
+            <p className="pf-label !text-lime">{accountsEnabled ? 'Three ways in' : 'Two ways in'}</p>
             <p className="pf-display mt-3 text-[clamp(1.6rem,3vw,2.4rem)]">Try it now — or keep your books for real.</p>
           </div>
           <EntryActions dark className="lg:shrink-0" />

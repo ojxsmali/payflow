@@ -4,8 +4,8 @@ import { MotionConfig } from 'motion/react'
 import { AuthProvider, useAuth } from './auth/AuthProvider'
 import { ToastProvider } from './components/ui/Toast'
 import { AppShell } from './components/layout/AppShell'
-import { isConfigured } from './lib/supabase'
-import { LoginPage, SignupPage, ResetPasswordPage, UpdatePasswordPage, SetupNeeded } from './pages/Auth'
+import { accountsEnabled, ACCOUNTS_ENABLED, isConfigured } from './lib/supabase'
+import { AccountsSoon, LoginPage, SignupPage, ResetPasswordPage, UpdatePasswordPage, SetupNeeded } from './pages/Auth'
 import { DashboardPage } from './pages/Dashboard'
 import { Button, Skeleton } from './components/ui'
 import { Press3D } from './components/three/Scene3D'
@@ -70,7 +70,7 @@ function Root() {
 }
 
 export function App() {
-  if (!isConfigured) return <SetupNeeded />
+  if (ACCOUNTS_ENABLED && !isConfigured) return <SetupNeeded />
   return (
     <MotionConfig reducedMotion="user">
     <BrowserRouter>
@@ -81,10 +81,10 @@ export function App() {
               <Route path="/" element={<Root />} />
               {/* the logo in the app leads here, so everyone can get back to the landing page */}
               <Route path="/home" element={<LandingPage />} />
-              <Route path="/login" element={<PublicOnly><LoginPage /></PublicOnly>} />
-              <Route path="/signup" element={<PublicOnly><SignupPage /></PublicOnly>} />
-              <Route path="/reset-password" element={<PublicOnly><ResetPasswordPage /></PublicOnly>} />
-              <Route path="/update-password" element={<UpdatePasswordPage />} />
+              <Route path="/login" element={accountsEnabled ? <PublicOnly><LoginPage /></PublicOnly> : <AccountsSoon />} />
+              <Route path="/signup" element={accountsEnabled ? <PublicOnly><SignupPage /></PublicOnly> : <AccountsSoon />} />
+              <Route path="/reset-password" element={accountsEnabled ? <PublicOnly><ResetPasswordPage /></PublicOnly> : <AccountsSoon />} />
+              <Route path="/update-password" element={accountsEnabled ? <UpdatePasswordPage /> : <AccountsSoon />} />
               <Route path="/brand" element={<BrandPage />} />
               <Route path="/i/:token" element={<Suspense fallback={<div className="mx-auto max-w-3xl px-4 py-14"><PageFallback /></div>}><PublicInvoicePage /></Suspense>} />
               <Route path="/welcome" element={<RequireAuth><OnboardingPage /></RequireAuth>} />

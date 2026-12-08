@@ -5,6 +5,14 @@ const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 
 export const isConfigured = Boolean(url && anonKey)
 
+/**
+ * Accounts are paused: the hosted Supabase project was removed, so the app shows
+ * "Accounts coming soon" and runs on in-tab guest workspaces only. Set to true
+ * (with working keys) to switch real accounts back on.
+ */
+export const ACCOUNTS_ENABLED = false
+export const accountsEnabled = ACCOUNTS_ENABLED && isConfigured
+
 // The anon key is public by design: every table is protected by Row Level
 // Security, and all financial writes go through checked database functions.
 export const supabase = createClient(url || 'http://localhost:54321', anonKey || 'missing-anon-key', {

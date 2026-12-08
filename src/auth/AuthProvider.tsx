@@ -1,19 +1,19 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
-import { supabase } from '../lib/supabase'
+import { accountsEnabled, supabase } from '../lib/supabase'
 import { profileService } from '../services'
 import type { Profile } from '../types'
 import { invalidate } from '../hooks/useLoad'
-import { endGuest, isGuest, startGuest as openGuest } from '../guest/store'
+import { endGuest, isGuest, startGuest as openGuest, type GuestKind } from '../guest/store'
 
 interface AuthState {
   session: Session | null
   profile: Profile | null
   ready: boolean
   recovering: boolean
-  /** Guest mode: the full app on an in-tab sample workspace; nothing is saved. */
+  /** Guest mode: the full app on an in-memory workspace (sample or blank); nothing is saved. */
   guest: boolean
-  startGuest: () => void
+  startGuest: (kind?: GuestKind) => void
   refreshProfile: () => Promise<void>
   setProfile: (p: Profile) => void
   signOut: () => Promise<void>
@@ -37,6 +37,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
+    // Accounts paused: never talk to Supabase, guests only.
+    if (!accountsEnabled) {
+      setReady(true)
+      return
+    }
     let alive = true
     supabase.auth.getSession().then(async ({ data }) => {
       if (!alive) return
@@ -74,8 +79,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [refreshProfile])
 
-  const startGuest = useCallback(() => {
-    setProfile(openGuest())
+  const startGuest = useCallback((kind: GuestKind = 'sample') => {
+    setProfile(openGuest(kind))
     setGuest(true)
     invalidate()
   }, [])

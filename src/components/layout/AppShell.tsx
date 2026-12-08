@@ -4,6 +4,7 @@ import { motion } from 'motion/react'
 import { BarChart3, Bell, FileText, Home, LogOut, Plus, Settings, Users } from 'lucide-react'
 import { LogoMark, Wordmark } from './Logo'
 import { useAuth } from '../../auth/AuthProvider'
+import { accountsEnabled } from '../../lib/supabase'
 import { cx } from '../ui'
 import { ripple } from '../../lib/effects'
 import { ActivityFeed } from './ActivityFeed'
@@ -164,15 +165,17 @@ function GuestBanner({ onLeave }: { onLeave: () => void }) {
     <div role="status" className="sticky top-14 z-20 -mx-4 -mt-6 mb-6 border-b-2 border-ink bg-lime text-ink sm:-mx-6 lg:top-0 lg:-mx-10 lg:-mt-10 lg:mb-10">
       <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2.5 sm:px-6 lg:px-10">
         <p className="text-sm font-semibold">
-          <span className="font-extrabold">Guest mode</span> — nothing is saved. Create an account to keep your work.
+          <span className="font-extrabold">Guest mode</span> — {accountsEnabled ? 'nothing is saved. Create an account to keep your work.' : 'your data isn’t saved: a reload clears it. Accounts coming soon.'}
         </p>
         <div className="flex items-center gap-2">
           <button type="button" onClick={onLeave} className="pf-press rounded-full px-3 py-1.5 text-sm font-semibold underline-offset-4 hover:underline">
             Leave
           </button>
-          <Link to="/signup" onPointerDown={ripple} className="pf-press relative isolate inline-flex h-9 items-center overflow-hidden rounded-full bg-ink px-4 text-sm font-bold text-white">
-            Create account
-          </Link>
+          {accountsEnabled && (
+            <Link to="/signup" onPointerDown={ripple} className="pf-press relative isolate inline-flex h-9 items-center overflow-hidden rounded-full bg-ink px-4 text-sm font-bold text-white">
+              Create account
+            </Link>
+          )}
         </div>
       </div>
     </div>
