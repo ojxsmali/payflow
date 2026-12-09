@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Dialog } from '../ui/Dialog'
-import { Button, Field, Input, Textarea } from '../ui'
+import { Button, Field, Input, Select, Textarea } from '../ui'
+import { STATES, stateFromGstin } from '../../lib/gst'
 import type { Client, ClientInput } from '../../types'
 import { clientService } from '../../services'
 import { humanError } from '../../lib/errors'
 
-const EMPTY: ClientInput = { name: '', company_name: '', email: '', phone: '', address: '', city: '', country: '', tax_id: '', notes: '' }
+const EMPTY: Required<ClientInput> = { name: '', company_name: '', email: '', phone: '', address: '', city: '', country: '', tax_id: '', notes: '', state_code: '' }
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/
 
 export function validateClient(c: ClientInput) {
@@ -23,14 +24,14 @@ export function ClientFormDialog({ open, onClose, client, onSaved }: {
   client?: Client | null
   onSaved: (c: Client) => void
 }) {
-  const [form, setForm] = useState<ClientInput>(EMPTY)
+  const [form, setForm] = useState<Required<ClientInput>>(EMPTY)
   const [errors, setErrors] = useState<ReturnType<typeof validateClient>>({})
   const [serverError, setServerError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
   useEffect(() => {
     if (open) {
-      setForm(client ? { name: client.name, company_name: client.company_name, email: client.email, phone: client.phone, address: client.address, city: client.city, country: client.country, tax_id: client.tax_id, notes: client.notes } : EMPTY)
+      setForm(client ? { name: client.name, company_name: client.company_name, email: client.email, phone: client.phone, address: client.address, city: client.city, country: client.country, tax_id: client.tax_id, notes: client.notes, state_code: client.state_code ?? '' } : EMPTY)
       setErrors({})
       setServerError(null)
     }
@@ -43,7 +44,8 @@ export function ClientFormDialog({ open, onClose, client, onSaved }: {
 
   async function submit(e: FormEvent) {
     e.preventDefault()
-    const clean = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, v.trim()])) as ClientInput
+    const clean = Object.fromEntries(Object.entries(form).map(([k, v]) => [k, v.trim()])) as Required<ClientInput>
+    if (!clean.state_code) clean.state_code = stateFromGstin(clean.tax_id)
     const errs = validateClient(clean)
     setErrors(errs)
     if (Object.keys(errs).length) return
@@ -82,7 +84,15 @@ export function ClientFormDialog({ open, onClose, client, onSaved }: {
         <Field label="Address" optional className="sm:col-span-2">{({ id }) => <Input id={id} autoComplete="street-address" {...bind('address')} />}</Field>
         <Field label="City" optional>{({ id }) => <Input id={id} {...bind('city')} />}</Field>
         <Field label="Country" optional>{({ id }) => <Input id={id} autoComplete="country-name" {...bind('country')} />}</Field>
-        <Field label="Tax ID" optional hint="GSTIN, VAT or similar.">{({ id, describedBy }) => <Input id={id} aria-describedby={describedBy} {...bind('tax_id')} />}</Field>
+        <Field label="GSTIN / Tax ID" optional hint="GSTIN, VAT or similar.">{({ id, describedBy }) => <Input id={id} aria-describedby={describedBy} {...bind('tax_id')} />}</Field>
+        <Field label="State (for GST)" optional hint="Sets the place of supply on new invoices.">
+          {({ id, describedBy }) => (
+            <Select id={id} aria-describedby={describedBy} {...bind('state_code')}>
+              <option value="">Not set</option>
+              {STATES.map((s) => <option key={s.code} value={s.code}>{s.name} ({s.code})</option>)}
+            </Select>
+          )}
+        </Field>
         <Field label="Private notes" optional hint="Only you see these." error={errors.notes} className="sm:col-span-2">
           {({ id, describedBy, invalid }) => <Textarea id={id} aria-describedby={describedBy} invalid={invalid} rows={2} {...bind('notes')} />}
         </Field>

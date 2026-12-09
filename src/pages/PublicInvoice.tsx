@@ -47,7 +47,7 @@ export function PublicInvoicePage() {
     }
   }
 
-  const balance = data ? data.total - data.amount_paid : 0
+  const balance = data ? data.total + (data.adjustment ?? 0) - data.amount_paid : 0
   const open = data && !['paid', 'cancelled'].includes(data.status)
 
   return (

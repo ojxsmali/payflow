@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom'
-import { useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { ImagePlus, LogOut, Trash2 } from 'lucide-react'
 import { useAuth, useProfile } from '../auth/AuthProvider'
 import { profileService, sampleService } from '../services'
@@ -11,11 +11,12 @@ import { humanError } from '../lib/errors'
 import { prepareLogo } from '../lib/logo'
 import { logoUrl, supabase } from '../lib/supabase'
 import type { Profile } from '../types'
+import { GSTIN_RE, STATES, UPI_RE, stateFromGstin } from '../lib/gst'
 
 const SECTIONS = [
   { id: 'business', label: 'Business profile' },
   { id: 'invoicing', label: 'Invoice defaults' },
-  { id: 'payment', label: 'Payment details' },
+  { id: 'payment', label: 'Bank & UPI' },
   { id: 'email', label: 'Email' },
   { id: 'data', label: 'Sample data' },
   { id: 'account', label: 'Account' },
@@ -81,14 +82,20 @@ function useProfileForm<T extends Record<string, string | number | boolean>>(pic
 const trimAll = <T extends Record<string, unknown>>(o: T) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, typeof v === 'string' ? v.trim() : v])) as T
 
 function BusinessSection() {
-  const f = useProfileForm((p) => ({ full_name: p.full_name, business_name: p.business_name, email: p.email, phone: p.phone, address: p.address, city: p.city, country: p.country, website: p.website, tax_id: p.tax_id }))
+  const f = useProfileForm((p) => ({ full_name: p.full_name, business_name: p.business_name, email: p.email, phone: p.phone, address: p.address, city: p.city, country: p.country, website: p.website, tax_id: p.tax_id, state_code: p.state_code ?? '' }))
   const [emailError, setEmailError] = useState<string | null>(null)
+  const [gstError, setGstError] = useState<string | null>(null)
   const bind = (k: keyof typeof f.values) => ({ value: f.values[k], onChange: (e: { target: { value: string } }) => f.set(k, e.target.value) })
   function submit(e: FormEvent) {
     e.preventDefault()
     if (f.values.email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(f.values.email.trim())) return setEmailError('Enter a valid email address.')
     setEmailError(null)
-    f.save(trimAll(f.values), 'Business profile saved.')
+    const tax = f.values.tax_id.trim().toUpperCase()
+    // only check it as a GSTIN when it looks like one (15 characters starting with 2 digits)
+    if (/^\d{2}/.test(tax) && tax.length === 15 && !GSTIN_RE.test(tax)) return setGstError('This doesn’t look like a valid GSTIN (e.g. 27ABCDE1234F1Z5).')
+    setGstError(null)
+    const state = f.values.state_code || stateFromGstin(tax)
+    f.save({ ...trimAll(f.values), tax_id: tax, state_code: state }, 'Business profile saved.')
   }
   return (
     <SettingsSection id="business" title="Business profile" description="Who the invoice is from.">
@@ -103,7 +110,15 @@ function BusinessSection() {
         <Field label="City" optional>{({ id }) => <Input id={id} maxLength={120} {...bind('city')} />}</Field>
         <Field label="Country" optional>{({ id }) => <Input id={id} maxLength={120} {...bind('country')} />}</Field>
         <Field label="Website" optional>{({ id }) => <Input id={id} maxLength={200} placeholder="yourstudio.com" {...bind('website')} />}</Field>
-        <Field label="Tax ID" optional hint="GSTIN, VAT or PAN — printed on invoices.">{({ id, describedBy }) => <Input id={id} aria-describedby={describedBy} maxLength={40} {...bind('tax_id')} />}</Field>
+        <Field label="GSTIN / Tax ID" optional hint="GSTIN, VAT or PAN — printed on invoices." error={gstError}>{({ id, describedBy, invalid }) => <Input id={id} aria-describedby={describedBy} invalid={invalid} maxLength={40} {...bind('tax_id')} />}</Field>
+        <Field label="State (for GST)" optional hint="Decides CGST + SGST or IGST. Filled from your GSTIN if left empty.">
+          {({ id, describedBy }) => (
+            <Select id={id} aria-describedby={describedBy} value={f.values.state_code} onChange={(e) => f.set('state_code', e.target.value)}>
+              <option value="">Not set</option>
+              {STATES.map((s) => <option key={s.code} value={s.code}>{s.name} ({s.code})</option>)}
+            </Select>
+          )}
+        </Field>
         <div className="sm:col-span-2"><Button variant="primary" type="submit" loading={f.busy}>Save profile</Button></div>
       </form>
     </SettingsSection>
@@ -175,7 +190,15 @@ function InvoicingSection() {
   }))
   const [errs, setErrs] = useState<Record<string, string>>({})
   const v = f.values
-  const zones = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.('timeZone') ?? ['Asia/Kolkata', 'UTC']
+  // Browsers may list India as the old alias Asia/Calcutta and leave Asia/Kolkata out; always offer the saved zone
+  const known = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.('timeZone') ?? ['UTC']
+  const zones = [...new Set([v.timezone, 'Asia/Kolkata', ...known])].filter(Boolean).sort()
+  // invoices saved elsewhere move the counter on; keep the field from offering a used number
+  const seq = f.profile.next_invoice_seq
+  useEffect(() => {
+    if (Number(v.next) < seq) f.set('next', String(seq))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [seq])
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -220,15 +243,36 @@ function InvoicingSection() {
 }
 
 function PaymentSection() {
-  const f = useProfileForm((p) => ({ payment_instructions: p.payment_instructions }))
+  const f = useProfileForm((p) => ({
+    bank_account_name: p.bank_account_name ?? '', bank_name: p.bank_name ?? '', bank_account_number: p.bank_account_number ?? '',
+    bank_ifsc: p.bank_ifsc ?? '', upi_id: p.upi_id ?? '', payment_instructions: p.payment_instructions,
+  }))
+  const [errs, setErrs] = useState<Record<string, string>>({})
+  const bind = (k: keyof typeof f.values) => ({ value: f.values[k], onChange: (e: { target: { value: string } }) => f.set(k, e.target.value) })
+  function submit(e: FormEvent) {
+    e.preventDefault()
+    const v = trimAll(f.values)
+    const e2: Record<string, string> = {}
+    if (v.upi_id && !UPI_RE.test(v.upi_id)) e2.upi_id = 'Enter a UPI ID like yourname@okhdfcbank.'
+    if (v.bank_ifsc && !/^[A-Za-z]{4}0[A-Za-z0-9]{6}$/.test(v.bank_ifsc)) e2.bank_ifsc = 'IFSC codes look like HDFC0001234.'
+    if (v.bank_account_number && !/^\d{6,20}$/.test(v.bank_account_number)) e2.bank_account_number = 'Use 6–20 digits, no spaces.'
+    setErrs(e2)
+    if (Object.keys(e2).length) return
+    f.save({ ...v, bank_ifsc: v.bank_ifsc.toUpperCase() }, 'Bank & UPI details saved.')
+  }
   return (
-    <SettingsSection id="payment" title="Payment details" description="How clients pay you. Printed on every invoice and shown on the client link. PayFlow doesn’t process payments — your client pays you directly, and you record it here.">
-      <form onSubmit={(e) => { e.preventDefault(); f.save({ payment_instructions: f.values.payment_instructions.trim() }, 'Payment details saved.') }} className="grid gap-4">
-        {f.error && <p role="alert" className="text-sm text-danger">{f.error}</p>}
-        <Field label="Payment instructions" optional>
-          {({ id }) => <Textarea id={id} rows={4} maxLength={1000} value={f.values.payment_instructions} onChange={(e) => f.set('payment_instructions', e.target.value)} placeholder={'UPI: yourname@bank\nBank: Account name · A/c number · IFSC'} />}
+    <SettingsSection id="payment" title="Bank & UPI" description="How clients pay you. Printed on invoices, with a UPI QR code for the exact amount due. PayFlow doesn’t process payments — your client pays you directly, and you record it here.">
+      <form onSubmit={submit} noValidate className="grid gap-4 sm:grid-cols-2">
+        {f.error && <p role="alert" className="text-sm text-danger sm:col-span-2">{f.error}</p>}
+        <Field label="Account holder name" optional>{({ id }) => <Input id={id} maxLength={120} {...bind('bank_account_name')} />}</Field>
+        <Field label="Bank name" optional>{({ id }) => <Input id={id} maxLength={120} placeholder="HDFC Bank" {...bind('bank_name')} />}</Field>
+        <Field label="Account number" optional error={errs.bank_account_number}>{({ id, invalid }) => <Input id={id} inputMode="numeric" invalid={invalid} maxLength={20} {...bind('bank_account_number')} />}</Field>
+        <Field label="IFSC" optional error={errs.bank_ifsc}>{({ id, invalid }) => <Input id={id} invalid={invalid} maxLength={11} placeholder="HDFC0001234" {...bind('bank_ifsc')} />}</Field>
+        <Field label="UPI ID" optional hint="Used for the scan-to-pay QR on invoices." error={errs.upi_id} className="sm:col-span-2">{({ id, describedBy, invalid }) => <Input id={id} aria-describedby={describedBy} invalid={invalid} maxLength={120} placeholder="yourname@okhdfcbank" {...bind('upi_id')} />}</Field>
+        <Field label="Other payment instructions" optional hint="Shown only when no bank or UPI details are filled in above." className="sm:col-span-2">
+          {({ id, describedBy }) => <Textarea id={id} aria-describedby={describedBy} rows={3} maxLength={1000} placeholder="e.g. PayPal: you@example.com" {...bind('payment_instructions')} />}
         </Field>
-        <div><Button variant="primary" type="submit" loading={f.busy}>Save payment details</Button></div>
+        <div className="sm:col-span-2"><Button variant="primary" type="submit" loading={f.busy}>Save bank &amp; UPI</Button></div>
       </form>
     </SettingsSection>
   )

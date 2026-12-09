@@ -12,8 +12,8 @@ import { Skeleton } from '../ui'
 export function eventText(e: InvoiceEvent, currency = 'INR') {
   const d = e.detail as Record<string, string | number | undefined>
   switch (e.kind) {
-    case 'created': return d.duplicated_from ? `Created as a copy of ${d.duplicated_from}` : 'Created as a draft'
-    case 'edited': return 'Edited after sending'
+    case 'created': return d.duplicated_from ? `Created as a copy of ${d.duplicated_from}` : d.from_quote ? `Created from quotation ${d.from_quote}` : 'Created as a draft'
+    case 'edited': return d.note ? `${d.kind === 'debit' ? 'Debit' : 'Credit'} note ${d.note} issued · ${d.kind === 'debit' ? '+' : '−'}${formatMoney(Number(d.amount), currency)}` : 'Edited after sending'
     case 'sent': return d.channel === 'email' ? `Emailed to ${d.to ?? 'client'}` : 'Marked as sent'
     case 'resent': return d.channel === 'email' ? `Emailed again to ${d.to ?? 'client'}` : 'Marked as sent again'
     case 'viewed': return 'Client opened the invoice link'

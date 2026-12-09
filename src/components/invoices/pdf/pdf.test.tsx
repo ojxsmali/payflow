@@ -5,6 +5,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { InvoicePdfDocument, registerPdfFonts } from './InvoicePdf'
 import { calcInvoice } from '../../../lib/money'
 import type { InvoiceDocumentData } from '../../../types'
+import { TEMPLATES } from '../../../lib/templates'
 
 const dir = fileURLToPath(new URL('../../../assets/pdf-fonts/', import.meta.url))
 registerPdfFonts({
@@ -49,4 +50,14 @@ describe('invoice PDF', () => {
       expect(buf.toString('latin1')).not.toContain('WOFF')
     }, 30000)
   }
+
+  it('renders every template, GST split and HSN summary included', async () => {
+    for (const t of TEMPLATES) {
+      const data = { ...sample(3), place_of_supply: '27', from: { ...sample(3).from, state_code: '27', upi_id: 'asha@okbank', bank_name: 'HDFC Bank' }, items: sample(3).items.map((i) => ({ ...i, hsn_sac: '998314' })) }
+      const buf = await renderToBuffer(<InvoicePdfDocument data={data} templateId={t.id} options={{ hsnSummary: true }} />)
+      if (out) writeFileSync(`${out}/template-${t.id}.pdf`, buf)
+      expect(buf.subarray(0, 5).toString(), t.id).toBe('%PDF-')
+      expect(pages(buf), t.id).toBe(1)
+    }
+  }, 120000)
 })

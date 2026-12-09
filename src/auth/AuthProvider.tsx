@@ -1,9 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { accountsEnabled, supabase } from '../lib/supabase'
 import { profileService } from '../services'
 import type { Profile } from '../types'
-import { invalidate } from '../hooks/useLoad'
+import { invalidate, onInvalidate } from '../hooks/useLoad'
 import { endGuest, isGuest, startGuest as openGuest, type GuestKind } from '../guest/store'
 
 interface AuthState {
@@ -78,6 +78,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       sub.subscription.unsubscribe()
     }
   }, [refreshProfile])
+
+  // writes can move profile counters (next invoice number); keep the profile in step
+  const signedIn = !!session || guest
+  const live = useRef(signedIn)
+  live.current = signedIn
+  useEffect(() => {
+    if (!signedIn) return
+    let t: ReturnType<typeof setTimeout> | undefined
+    const off = onInvalidate(() => {
+      clearTimeout(t)
+      t = setTimeout(() => {
+        // the session may have ended in the same tick (leaving guest mode invalidates too)
+        if (live.current && (isGuest() || accountsEnabled)) profileService.get().then((p) => live.current && setProfile(p), () => {})
+      }, 0)
+    })
+    return () => {
+      clearTimeout(t)
+      off()
+    }
+  }, [signedIn])
 
   const startGuest = useCallback((kind: GuestKind = 'sample') => {
     setProfile(openGuest(kind))

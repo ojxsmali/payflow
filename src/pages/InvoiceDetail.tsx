@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Ban, Copy, Download, Eye, MoreHorizontal, Pencil, Plus, Send, Trash2 } from 'lucide-react'
+import { Ban, Copy, Download, Eye, FileMinus2, FilePlus2, MoreHorizontal, Pencil, Plus, ReceiptText, Send, Trash2 } from 'lucide-react'
 import { useProfile } from '../auth/AuthProvider'
-import { clientService, invoiceService, paymentService } from '../services'
+import { clientService, invoiceService, noteService, paymentService } from '../services'
 import { useLoad, invalidate } from '../hooks/useLoad'
 import { Button, ErrorNotice, PageHeader, SampleTag, Skeleton, StatusBadge, cx } from '../components/ui'
 import { useToast } from '../components/ui/Toast'
@@ -25,11 +25,11 @@ export function InvoiceDetailPage() {
   const toast = useToast()
 
   const { data, error, reload } = useLoad(async () => {
-    const [invoice, items, payments, events] = await Promise.all([
-      invoiceService.get(id), invoiceService.items(id), paymentService.listForInvoice(id), invoiceService.events(id),
+    const [invoice, items, payments, events, notes] = await Promise.all([
+      invoiceService.get(id), invoiceService.items(id), paymentService.listForInvoice(id), invoiceService.events(id), noteService.listForInvoice(id),
     ])
     const client = await clientService.get(invoice.client_id)
-    return { invoice, items, payments, events, client }
+    return { invoice, items, payments, events, client, notes }
   }, [id])
 
   const [dialog, setDialog] = useState<null | 'pay' | 'send' | 'cancel'>(null)
@@ -46,7 +46,9 @@ export function InvoiceDetailPage() {
   if (error && !data) return <ErrorNotice message={error.includes('Not found') ? 'This invoice doesn’t exist or was deleted.' : error} onRetry={reload} />
   if (!data) return <DetailSkeleton />
 
-  const { invoice: inv, items, payments, events, client } = data
+  const { invoice: inv, items, payments, events, client, notes } = data
+  const liveNotes = notes.filter((n) => !n.cancelled_at)
+  const adj = inv.adjustment ?? 0
   const doc = toDocumentData(inv, items, profile, client)
   const logo = logoUrl(profile.logo_path)
   const publicUrl = `${window.location.origin}/i/${inv.public_token}`
@@ -54,7 +56,8 @@ export function InvoiceDetailPage() {
   const isDraft = inv.status === 'draft'
   const isCancelled = inv.status === 'cancelled'
   const canPay = ['sent', 'viewed', 'partially_paid', 'overdue'].includes(inv.status)
-  const canEdit = !isCancelled && inv.amount_paid === 0
+  const canEdit = !isCancelled && inv.amount_paid === 0 && liveNotes.length === 0
+  const canNote = !isDraft && !isCancelled
   const livePayments = payments.filter((p) => !p.voided_at)
 
   async function downloadPdf() {
@@ -122,6 +125,8 @@ export function InvoiceDetailPage() {
                 { label: 'Preview', icon: Eye, to: `/invoices/${inv.id}/preview` },
                 !isDraft && { label: 'Copy client link', icon: Copy, onClick: async () => { try { await navigator.clipboard.writeText(publicUrl); toast('Link copied.') } catch { toast('Couldn’t copy the link.', 'error') } } },
                 { label: 'Duplicate', icon: Copy, onClick: duplicate },
+                canNote && canPay && { label: 'Issue credit note', icon: FileMinus2, to: `/notes/new?kind=credit&invoice=${inv.id}` },
+                canNote && { label: 'Issue debit note', icon: FilePlus2, to: `/notes/new?kind=debit&invoice=${inv.id}` },
                 !isDraft && !isCancelled && { label: 'Cancel invoice', icon: Ban, onClick: () => setDialog('cancel'), danger: true },
                 isDraft && { label: 'Delete draft', icon: Trash2, onClick: deleteDraft, danger: true },
               ]}
@@ -144,12 +149,13 @@ export function InvoiceDetailPage() {
             {isDraft && <p className="mt-1 text-sm text-muted">{STATUS_META.draft.help}</p>}
             {inv.total > 0 && !isDraft && !isCancelled && (
               <>
-                <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-sunken" role="progressbar" aria-label="Amount paid" aria-valuemin={0} aria-valuemax={inv.total} aria-valuenow={inv.amount_paid}>
-                  <div className="h-full bg-success transition-[width] duration-500" style={{ width: `${(inv.amount_paid / inv.total) * 100}%` }} />
+                <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-sunken" role="progressbar" aria-label="Amount paid" aria-valuemin={0} aria-valuemax={inv.total + adj} aria-valuenow={inv.amount_paid}>
+                  <div className="h-full bg-success transition-[width] duration-500" style={{ width: `${Math.min(100, (inv.amount_paid / Math.max(1, inv.total + adj)) * 100)}%` }} />
                 </div>
                 <dl className="num mt-3 grid grid-cols-2 gap-2 text-sm">
                   <div><dt className="text-xs text-muted">Total</dt><dd>{m(inv.total)}</dd></div>
                   <div className="text-right"><dt className="text-xs text-muted">Paid</dt><dd>{m(inv.amount_paid)}</dd></div>
+                  {adj !== 0 && <div className="col-span-2 flex justify-between border-t border-line pt-2"><dt className="text-xs text-muted">{adj < 0 ? 'Credit notes' : 'Debit notes'}</dt><dd>{adj < 0 ? '−' : '+'}{m(Math.abs(adj))}</dd></div>}
                 </dl>
               </>
             )}
@@ -171,6 +177,7 @@ export function InvoiceDetailPage() {
                       <span className="text-xs text-muted">{formatDate(p.paid_on)}</span>
                     </div>
                     <p className="mt-0.5 text-ink-2">{PAYMENT_METHODS[p.method]}{p.reference && <> · <span className="font-mono text-xs">{p.reference}</span></>}</p>
+                    {p.receipt_number && <Link to={`/receipts/${p.id}`} className="mt-0.5 inline-flex items-center gap-1 text-xs font-semibold text-accent hover:underline"><ReceiptText className="size-3.5" /> Receipt {p.receipt_number}</Link>}
                     {p.notes && <p className="mt-0.5 text-xs text-muted">{p.notes}</p>}
                     {p.voided_at ? (
                       <p className="mt-1 text-xs">Voided — {p.void_reason}</p>
@@ -185,6 +192,33 @@ export function InvoiceDetailPage() {
               <p className="num mt-1 flex justify-between border-t border-line pt-2 text-sm"><span className="text-muted">Received</span><span className="font-medium">{m(inv.amount_paid)}</span></p>
             )}
           </section>
+
+          {/* Credit & debit notes */}
+          {(notes.length > 0 || canNote) && (
+            <section aria-labelledby="notes-h">
+              <h2 id="notes-h" className="mb-2 border-b border-line pb-2 text-sm font-semibold">Credit & debit notes</h2>
+              {notes.length === 0 ? (
+                <p className="py-2 text-sm text-muted">
+                  Need to change what’s owed after sending?{' '}
+                  {canPay && <Link to={`/notes/new?kind=credit&invoice=${inv.id}`} className="link">Issue a credit note</Link>}
+                  {canPay && ' or '}
+                  <Link to={`/notes/new?kind=debit&invoice=${inv.id}`} className="link">{canPay ? 'a debit note' : 'Issue a debit note'}</Link>.
+                </p>
+              ) : (
+                <ul className="divide-y divide-line">
+                  {notes.map((n) => (
+                    <li key={n.id} className={cx('py-3 text-sm', n.cancelled_at && 'text-muted')}>
+                      <div className="flex items-baseline justify-between gap-2">
+                        <Link to={`/notes/${n.id}`} className={cx('font-mono font-medium hover:underline', n.cancelled_at && 'line-through')}>{n.note_number}</Link>
+                        <span className={cx('num font-medium', n.cancelled_at && 'line-through')}>{n.kind === 'credit' ? '−' : '+'}{m(n.total)}</span>
+                      </div>
+                      <p className="mt-0.5 truncate text-ink-2">{n.reason}</p>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          )}
 
           {/* Activity */}
           <section aria-labelledby="activity-h">
@@ -212,7 +246,7 @@ export function InvoiceDetailPage() {
 
 type MenuItem = { label: string; icon: React.ComponentType<{ className?: string }>; to?: string; onClick?: () => void; danger?: boolean }
 
-function MoreMenu({ items }: { items: (MenuItem | false)[] }) {
+export function MoreMenu({ items }: { items: (MenuItem | false)[] }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const list = items.filter(Boolean) as MenuItem[]

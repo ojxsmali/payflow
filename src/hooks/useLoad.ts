@@ -11,6 +11,13 @@ export function invalidate() {
   version++
   listeners.forEach((l) => l())
 }
+/** Run a callback after every write (e.g. to refresh the profile's counters). */
+export function onInvalidate(l: () => void) {
+  listeners.add(l)
+  return () => {
+    listeners.delete(l)
+  }
+}
 function subscribe(l: () => void) {
   listeners.add(l)
   return () => listeners.delete(l)

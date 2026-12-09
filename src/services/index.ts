@@ -4,10 +4,10 @@
 // invoice/payment writes go through database functions (see the migration).
 
 import { supabase } from '../lib/supabase'
-import { guestActivity, guestClients, guestInvoices, guestPayments, guestProfile, guestSample, isGuest } from '../guest/store'
+import { guestActivity, guestClients, guestInvoices, guestNotes, guestPayments, guestProducts, guestProfile, guestQuotes, guestSample, isGuest } from '../guest/store'
 import type {
   Client, ClientInput, Invoice, InvoiceDocumentData, InvoiceDraft, InvoiceEvent, InvoiceItem, InvoiceRow,
-  Payment, PaymentMethod, Profile,
+  NoteDraft, NoteRow, Payment, PaymentMethod, Product, ProductInput, Profile, QuoteRow,
 } from '../types'
 
 function must<T>(res: { data: T | null; error: unknown }): T {
@@ -93,6 +93,9 @@ const remote_invoiceService = {
   async getPublic(token: string): Promise<InvoiceDocumentData | null> {
     return must(await supabase.rpc('get_public_invoice', { p_token: token }))
   },
+  async allItems(): Promise<InvoiceItem[]> {
+    return must(await supabase.from('invoice_items').select('*'))
+  },
 }
 
 // ── payments ────────────────────────────────────────────────────────────────
@@ -119,6 +122,44 @@ const remote_activityService = {
   async recent(limit = 25): Promise<(InvoiceEvent & { invoices: Pick<Invoice, 'invoice_number' | 'currency'> | null })[]> {
     return must(await supabase.from('invoice_events').select('*, invoices(invoice_number, currency)').order('created_at', { ascending: false }).limit(limit))
   },
+}
+
+// ── products & services ─────────────────────────────────────────────────────
+// Not in the database yet (accounts are paused): the catalog lives in the guest store.
+const notYet = () => Promise.reject(Object.assign(new Error('This needs the next database update. It works in guest mode today.'), { code: '22023' }))
+const remote_productService = {
+  async list(): Promise<Product[]> {
+    return []
+  },
+  create: (_input: ProductInput): Promise<Product> => notYet(),
+  update: (_id: string, _input: ProductInput): Promise<Product> => notYet(),
+  remove: (_id: string): Promise<void> => notYet(),
+}
+
+// ── quotations, credit & debit notes ───────────────────────────────────────
+// Like products, these live in the guest store until the database gets them.
+const remote_quoteService = {
+  async list(): Promise<QuoteRow[]> {
+    return []
+  },
+  get: (_id: string): Promise<QuoteRow> => notYet(),
+  items: (_id: string): Promise<InvoiceItem[]> => notYet(),
+  save: (_draft: InvoiceDraft): Promise<string> => notYet(),
+  setState: (_id: string, _state: 'sent' | 'accepted' | 'declined'): Promise<void> => notYet(),
+  convert: (_id: string): Promise<string> => notYet(),
+  duplicate: (_id: string): Promise<string> => notYet(),
+  remove: (_id: string): Promise<void> => notYet(),
+}
+const remote_noteService = {
+  async list(): Promise<NoteRow[]> {
+    return []
+  },
+  async listForInvoice(_invoiceId: string): Promise<NoteRow[]> {
+    return []
+  },
+  get: (_id: string): Promise<NoteRow> => notYet(),
+  create: (_draft: NoteDraft): Promise<string> => notYet(),
+  cancel: (_id: string): Promise<void> => notYet(),
 }
 
 // ── sample data ─────────────────────────────────────────────────────────────
@@ -174,6 +215,9 @@ export const invoiceService = dual(remote_invoiceService, guestInvoices)
 export const paymentService = dual(remote_paymentService, guestPayments)
 export const activityService = dual(remote_activityService, guestActivity as Partial<typeof remote_activityService>)
 export const sampleService = dual(remote_sampleService, guestSample)
+export const productService = dual(remote_productService, guestProducts)
+export const quoteService = dual(remote_quoteService, guestQuotes)
+export const noteService = dual(remote_noteService, guestNotes)
 export const emailService = dual(remote_emailService, {
   // Guests can't send email; the app falls back to copy link / mark as sent.
   async status() {

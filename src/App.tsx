@@ -20,6 +20,17 @@ const InvoicePreviewPage = lazy(() => import('./pages/InvoicePreview').then((m) 
 const ClientsPage = lazy(() => import('./pages/Clients').then((m) => ({ default: m.ClientsPage })))
 const ClientDetailPage = lazy(() => import('./pages/ClientDetail').then((m) => ({ default: m.ClientDetailPage })))
 const AnalyticsPage = lazy(() => import('./pages/Analytics').then((m) => ({ default: m.AnalyticsPage })))
+const TemplatesPage = lazy(() => import('./pages/Templates').then((m) => ({ default: m.TemplatesPage })))
+const ProductsPage = lazy(() => import('./pages/Products').then((m) => ({ default: m.ProductsPage })))
+const QuotesPage = lazy(() => import('./pages/Quotes').then((m) => ({ default: m.QuotesPage })))
+const QuoteDetailPage = lazy(() => import('./pages/Quotes').then((m) => ({ default: m.QuoteDetailPage })))
+const QuoteEditorPage = lazy(() => import('./pages/InvoiceEditor').then((m) => ({ default: m.QuoteEditorPage })))
+const ReceiptsPage = lazy(() => import('./pages/Receipts').then((m) => ({ default: m.ReceiptsPage })))
+const ReceiptDetailPage = lazy(() => import('./pages/Receipts').then((m) => ({ default: m.ReceiptDetailPage })))
+const NotesPage = lazy(() => import('./pages/Notes').then((m) => ({ default: m.NotesPage })))
+const NoteEditorPage = lazy(() => import('./pages/Notes').then((m) => ({ default: m.NoteEditorPage })))
+const NoteDetailPage = lazy(() => import('./pages/Notes').then((m) => ({ default: m.NoteDetailPage })))
+const ReportsPage = lazy(() => import('./pages/Reports').then((m) => ({ default: m.ReportsPage })))
 const SettingsPage = lazy(() => import('./pages/Settings').then((m) => ({ default: m.SettingsPage })))
 const OnboardingPage = lazy(() => import('./pages/Onboarding').then((m) => ({ default: m.OnboardingPage })))
 const LandingPage = lazy(() => import('./pages/Landing').then((m) => ({ default: m.LandingPage })))
@@ -98,6 +109,18 @@ export function App() {
                 <Route path="/clients" element={<Suspense fallback={<PageFallback />}><ClientsPage /></Suspense>} />
                 <Route path="/clients/:id" element={<Suspense fallback={<PageFallback />}><ClientDetailPage /></Suspense>} />
                 <Route path="/analytics" element={<Suspense fallback={<PageFallback />}><AnalyticsPage /></Suspense>} />
+                <Route path="/templates" element={<Suspense fallback={<PageFallback />}><TemplatesPage /></Suspense>} />
+                <Route path="/products" element={<Suspense fallback={<PageFallback />}><ProductsPage /></Suspense>} />
+                <Route path="/quotes" element={<Suspense fallback={<PageFallback />}><QuotesPage /></Suspense>} />
+                <Route path="/quotes/new" element={<Suspense fallback={<PageFallback />}><QuoteEditorPage /></Suspense>} />
+                <Route path="/quotes/:id" element={<Suspense fallback={<PageFallback />}><QuoteDetailPage /></Suspense>} />
+                <Route path="/quotes/:id/edit" element={<Suspense fallback={<PageFallback />}><QuoteEditorPage /></Suspense>} />
+                <Route path="/receipts" element={<Suspense fallback={<PageFallback />}><ReceiptsPage /></Suspense>} />
+                <Route path="/receipts/:id" element={<Suspense fallback={<PageFallback />}><ReceiptDetailPage /></Suspense>} />
+                <Route path="/notes" element={<Suspense fallback={<PageFallback />}><NotesPage /></Suspense>} />
+                <Route path="/notes/new" element={<Suspense fallback={<PageFallback />}><NoteEditorPage /></Suspense>} />
+                <Route path="/notes/:id" element={<Suspense fallback={<PageFallback />}><NoteDetailPage /></Suspense>} />
+                <Route path="/reports" element={<Suspense fallback={<PageFallback />}><ReportsPage /></Suspense>} />
                 <Route path="/settings" element={<Suspense fallback={<PageFallback />}><SettingsPage /></Suspense>} />
                 <Route path="*" element={<NotFound />} />
               </Route>

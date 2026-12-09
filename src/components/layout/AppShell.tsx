@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { motion } from 'motion/react'
-import { BarChart3, Bell, FileText, Home, LogOut, Plus, Settings, Users } from 'lucide-react'
+import { BarChart3, Bell, FileMinus2, FileSpreadsheet, FileText, Grid2x2, Home, LayoutTemplate, LogOut, Package, Plus, ReceiptText, ScrollText, Settings, Users } from 'lucide-react'
 import { LogoMark, Wordmark } from './Logo'
 import { useAuth } from '../../auth/AuthProvider'
 import { accountsEnabled } from '../../lib/supabase'
@@ -14,6 +14,17 @@ const NAV = [
   { to: '/invoices', label: 'Invoices', icon: FileText },
   { to: '/clients', label: 'Clients', icon: Users },
   { to: '/analytics', label: 'Analytics', icon: BarChart3 },
+]
+/** Sidebar only; on phones they sit in the top bar's "More" menu. */
+const DOCS = [
+  { to: '/quotes', label: 'Quotations', icon: ScrollText },
+  { to: '/receipts', label: 'Payment receipts', icon: ReceiptText },
+  { to: '/notes', label: 'Credit & debit notes', icon: FileMinus2 },
+  { to: '/reports', label: 'Reports & GST', icon: FileSpreadsheet },
+]
+const MORE = [
+  { to: '/products', label: 'Products', icon: Package },
+  { to: '/templates', label: 'Templates', icon: LayoutTemplate },
 ]
 
 const PILL = { type: 'spring', stiffness: 520, damping: 38 } as const
@@ -64,6 +75,18 @@ export function AppShell() {
             <SideLink key={to} to={to} label={label} icon={Icon} />
           ))}
         </nav>
+        <p className="pf-label relative mb-2 mt-6 px-2.5 !text-white/50">Documents</p>
+        <nav aria-label="Documents" className="relative flex flex-col gap-1">
+          {DOCS.map(({ to, label, icon: Icon }) => (
+            <SideLink key={to} to={to} label={label} icon={Icon} />
+          ))}
+        </nav>
+        <p className="pf-label relative mb-2 mt-6 px-2.5 !text-white/50">Design &amp; catalog</p>
+        <nav aria-label="Design and catalog" className="relative flex flex-col gap-1">
+          {MORE.map(({ to, label, icon: Icon }) => (
+            <SideLink key={to} to={to} label={label} icon={Icon} />
+          ))}
+        </nav>
         <div className="relative mt-auto flex flex-col gap-1 border-t border-white/10 pt-4">
           <button
             onClick={() => setActivityOpen((v) => !v)}
@@ -92,6 +115,7 @@ export function AppShell() {
           <Wordmark className="text-[15px]" />
         </Link>
         <div className="flex items-center gap-1">
+          <MobileMore />
           <button onClick={() => setActivityOpen((v) => !v)} aria-label="Activity" aria-expanded={activityOpen} className="pf-press rounded-md p-2 text-ink-2 hover:bg-sunken">
             <Bell className="size-5" />
           </button>
@@ -178,6 +202,42 @@ function GuestBanner({ onLeave }: { onLeave: () => void }) {
           )}
         </div>
       </div>
+    </div>
+  )
+}
+
+/** Phones: everything outside the bottom bar, in one menu. */
+function MobileMore() {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  const location = useLocation()
+  useEffect(() => setOpen(false), [location.pathname])
+  useEffect(() => {
+    if (!open) return
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) setOpen(false)
+    }
+    document.addEventListener('mousedown', close)
+    document.addEventListener('keydown', close)
+    return () => {
+      document.removeEventListener('mousedown', close)
+      document.removeEventListener('keydown', close)
+    }
+  }, [open])
+  return (
+    <div ref={ref} className="relative">
+      <button onClick={() => setOpen((v) => !v)} aria-label="More pages" aria-haspopup="menu" aria-expanded={open} className="pf-press rounded-md p-2 text-ink-2 hover:bg-sunken">
+        <Grid2x2 className="size-5" />
+      </button>
+      {open && (
+        <div role="menu" className="absolute right-0 z-40 mt-1 w-60 animate-rise rounded-md border border-line bg-surface p-1 shadow-[var(--shadow-pop)]">
+          {[...DOCS, ...MORE].map(({ to, label, icon: Icon }) => (
+            <Link key={to} role="menuitem" to={to} className="flex items-center gap-2.5 rounded px-2.5 py-2.5 text-sm font-semibold text-ink hover:bg-sunken">
+              <Icon className="size-4 opacity-70" /> {label}
+            </Link>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

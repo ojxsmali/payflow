@@ -1,8 +1,26 @@
 import type { Client, InvoiceDocumentData, InvoiceItem, InvoiceRow, Profile } from '../../types'
 import { formatRate } from '../../lib/money'
 
+/** The sender block printed on every document, from the business profile. */
+export function fromParty(profile: Profile): InvoiceDocumentData['from'] {
+  return {
+    name: profile.full_name, business_name: profile.business_name, email: profile.email, phone: profile.phone,
+    address: profile.address, city: profile.city, country: profile.country, website: profile.website,
+    tax_id: profile.tax_id, logo_path: profile.logo_path, payment_instructions: profile.payment_instructions,
+    state_code: profile.state_code ?? '', bank_account_name: profile.bank_account_name ?? '', bank_name: profile.bank_name ?? '',
+    bank_account_number: profile.bank_account_number ?? '', bank_ifsc: profile.bank_ifsc ?? '', upi_id: profile.upi_id ?? '',
+  }
+}
+
+export function toParty(client: Client): InvoiceDocumentData['to'] {
+  return {
+    name: client.name, company_name: client.company_name, email: client.email, address: client.address,
+    city: client.city, country: client.country, tax_id: client.tax_id, state_code: client.state_code ?? '',
+  }
+}
+
 /** Owner-side: assemble the same shape the public link returns, so one renderer serves both. */
-export function toDocumentData(inv: InvoiceRow, items: Pick<InvoiceItem, 'description' | 'quantity' | 'unit_price' | 'amount'>[], profile: Profile, client: Client): InvoiceDocumentData {
+export function toDocumentData(inv: InvoiceRow, items: Pick<InvoiceItem, 'description' | 'quantity' | 'unit_price' | 'amount' | 'hsn_sac'>[], profile: Profile, client: Client): InvoiceDocumentData {
   return {
     invoice_number: inv.invoice_number,
     issue_date: inv.issue_date,
@@ -20,16 +38,13 @@ export function toDocumentData(inv: InvoiceRow, items: Pick<InvoiceItem, 'descri
     status: inv.status,
     payment_terms: inv.payment_terms,
     notes: inv.notes,
-    from: {
-      name: profile.full_name, business_name: profile.business_name, email: profile.email, phone: profile.phone,
-      address: profile.address, city: profile.city, country: profile.country, website: profile.website,
-      tax_id: profile.tax_id, logo_path: profile.logo_path, payment_instructions: profile.payment_instructions,
-    },
-    to: {
-      name: client.name, company_name: client.company_name, email: client.email, address: client.address,
-      city: client.city, country: client.country, tax_id: client.tax_id,
-    },
-    items: items.map((i) => ({ description: i.description, quantity: Number(i.quantity), unit_price: i.unit_price, amount: i.amount })),
+    from: fromParty(profile),
+    to: toParty(client),
+    items: items.map((i) => ({ description: i.description, quantity: Number(i.quantity), unit_price: i.unit_price, amount: i.amount, hsn_sac: i.hsn_sac ?? '' })),
+    template_id: inv.template_id || profile.default_template_id,
+    place_of_supply: inv.place_of_supply ?? '',
+    doc_options: profile.doc_options,
+    adjustment: inv.adjustment ?? 0,
   }
 }
 
